@@ -94,19 +94,22 @@ TEST_F(ReadSpeedIntegration, NonExistentFile)
    diag.requiredDiag(kError, "TFile::TFile", "test_fake.root does not exist",
                      /*matchFullMessage=*/false);
 
-   EXPECT_THROW(EvalThroughput({{"t"}, {"test_fake.root"}, {"x"}}, 0), std::runtime_error)
+   const Data d{{"t"}, {"test_fake.root"}, {"x"}};
+   EXPECT_THROW(EvalThroughput(d, 0), std::runtime_error)
       << "Should throw for non-existent file";
 }
 
 TEST_F(ReadSpeedIntegration, NonExistentTree)
 {
-   EXPECT_THROW(EvalThroughput({{"t_fake"}, {"readspeedinput1.root"}, {"x"}}, 0), std::runtime_error)
+   const Data d{{"t_fake"}, {"readspeedinput1.root"}, {"x"}};
+   EXPECT_THROW(EvalThroughput(d, 0), std::runtime_error)
       << "Should throw for non-existent tree";
 }
 
 TEST_F(ReadSpeedIntegration, NonExistentBranch)
 {
-   EXPECT_THROW(EvalThroughput({{"t"}, {"readspeedinput1.root"}, {"z"}}, 0), std::runtime_error)
+   const Data d{{"t"}, {"readspeedinput1.root"}, {"z"}};
+   EXPECT_THROW(EvalThroughput(d, 0), std::runtime_error)
       << "Should throw for non-existent branch";
 }
 
@@ -128,7 +131,8 @@ TEST_F(ReadSpeedIntegration, PatternBranch)
 
 TEST_F(ReadSpeedIntegration, NoMatches)
 {
-   EXPECT_THROW(EvalThroughput({{"t"}, {"readspeedinput3.root"}, {"x_.*"}, false}, 0), std::runtime_error)
+   const Data d{{"t"}, {"readspeedinput3.root"}, {"x_.*"}, false};
+   EXPECT_THROW(EvalThroughput(d, 0), std::runtime_error)
       << "Should throw for no matching branch";
    EXPECT_DEATH(EvalThroughput({{"t"}, {"readspeedinput3.root"}, {"z_.*"}, true}, 0),
                 "branch regexes didn't match any branches")
