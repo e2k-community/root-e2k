@@ -16,6 +16,7 @@
 #include <ROOT/RConfig.hxx>
 #include "RConfigure.h"
 #include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 #ifdef R__WIN32
 #ifndef UNDNAME_COMPLETE
@@ -276,6 +277,40 @@ namespace TClassEdit {
       free(demangled_name);
       return nullptr;
    }
+#if defined(__e2k__)
+   // The demangler of the e2k C++ runtime (MCST) prints integer template arguments as casts,
+   // e.g. "std::array<float, (unsigned long)2>", where the GNU demangler prints "2ul".
+   // Rewrite them the GNU way, which the rest of ROOT expects. The result is never longer.
+   {
+      static const struct {
+         const char *fCast;
+         const char *fSuffix;
+      } kIntCasts[] = {{"(unsigned long long)", "ull"}, {"(unsigned long)", "ul"}, {"(unsigned int)", "u"},
+                       {"(long long)", "ll"},           {"(long)", "l"},           {"(int)", ""}};
+      std::string name = demangled_name;
+      bool changed = false;
+      for (const auto &c : kIntCasts) {
+         const std::size_t castLen = strlen(c.fCast);
+         for (std::size_t pos = name.find(c.fCast); pos != std::string::npos; pos = name.find(c.fCast, pos)) {
+            std::size_t end = pos + castLen;
+            if (end < name.size() && name[end] == '-')
+               ++end;
+            const std::size_t digits = end;
+            while (end < name.size() && name[end] >= '0' && name[end] <= '9')
+               ++end;
+            if (end == digits) { // not a cast of an integer literal
+               pos += castLen;
+               continue;
+            }
+            name.replace(end, 0, c.fSuffix);
+            name.erase(pos, castLen);
+            changed = true;
+         }
+      }
+      if (changed)
+         strcpy(demangled_name, name.c_str());
+   }
+#endif
 #endif
    return demangled_name;
    }
