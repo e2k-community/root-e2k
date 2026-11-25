@@ -24,7 +24,9 @@ protected:
    void SetUp() override
    {
       // Initialized at the start of each test to expect diagnostic messages from TestSupport
-      fRootDiags.optionalDiag(kWarning, "ROOT::Experimental::Internal::RPageSinkDaos::RPageSinkDaos",
+      // The warning is issued from a lambda in the RPageSinkDaos constructor. Match the source file: the name
+      // of the function in the location is compiler specific (MCST lcc names the lambda only).
+      fRootDiags.optionalDiag(kWarning, "RPageStorageDaos.cxx",
                               "The DAOS backend is experimental and still under development.", false);
       fRootDiags.optionalDiag(kWarning, "in int daos_init()",
                               "This RNTuple build uses libdaos_mock. Use only for testing!");
