@@ -27,6 +27,13 @@ if(tbb_build)
   set(TBB_EXTRA_BUILD_ARGS --config ${tbb_build})
 endif()
 
+set(TBB_CXX_FLAGS "${ROOT_EXTERNAL_CXX_FLAGS}")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^e2k")
+  # e2k has no makecontext()/swapcontext() (hardware stacks; glibc provides
+  # makecontext_e2k() and co.): implement the resumable tasks with threads.
+  set(TBB_CXX_FLAGS "${TBB_CXX_FLAGS} -D__TBB_RESUMABLE_TASKS_USE_THREADS=1")
+endif()
+
 ExternalProject_Add(
   BUILTIN_TBB
   DOWNLOAD_DIR ${ROOT_DOWNLOAD_DIR}
@@ -38,7 +45,7 @@ ExternalProject_Add(
              -DCMAKE_POLICY_VERSION_MINIMUM=3.5
              -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
              -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-             -DCMAKE_CXX_FLAGS=${ROOT_EXTERNAL_CXX_FLAGS}
+             -DCMAKE_CXX_FLAGS=${TBB_CXX_FLAGS}
              -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
              -DCMAKE_C_FLAGS=${CMAKE_C_FLAGS}
              -DCMAKE_INSTALL_INCLUDEDIR=${CMAKE_BINARY_DIR}/include
