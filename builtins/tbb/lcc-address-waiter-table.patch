@@ -1,0 +1,55 @@
+MCST lcc (checked with 1.31.05) constant-initializes the self-referential
+sentinel of every element of a static array with the address of the FIRST
+element's sentinel: for
+
+    constexpr circular_doubly_linked_list_with_sentinel() : count(0), head(&head, &head) {}
+    static address_waiter address_waiter_table[2048];
+
+table[i].waitset.head.next/prev point to table[0].waitset.head for all i.
+Waiters on different addresses are then linked into each other's lists, the
+lists become cyclic and concurrent_monitor_base::notify_relaxed() loops
+forever with the monitor mutex held: parallel algorithms entered from many
+threads hang.
+
+Re-establish the empty state of every table entry in a dynamic initializer
+that runs before the other static initializers of the library.
+
+--- a/src/tbb/concurrent_monitor.h
++++ b/src/tbb/concurrent_monitor.h
+@@ -196,6 +196,11 @@
+     //! dtor
+     ~concurrent_monitor_base() = default;
+ 
++    //! Make the wait set empty again (see address_waiter.cpp, MCST lcc).
++    void reset_waitset() {
++        my_waitset.clear();
++    }
++
+     concurrent_monitor_base(const concurrent_monitor_base&) = delete;
+     concurrent_monitor_base& operator=(const concurrent_monitor_base&) = delete;
+ 
+--- a/src/tbb/address_waiter.cpp
++++ b/src/tbb/address_waiter.cpp
+@@ -55,6 +55,22 @@
+               "address_waiter must be with standard layout");
+ static address_waiter address_waiter_table[num_address_waiters];
+ 
++#if __LCC__
++// lcc points the self-referential sentinels of all elements of the constant
++// initialized table at the sentinel of element 0; fix them before anything
++// can wait on an address.
++namespace {
++struct address_waiter_table_fixup {
++    address_waiter_table_fixup() {
++        for (std::size_t i = 0; i < num_address_waiters; ++i) {
++            address_waiter_table[i].reset_waitset();
++        }
++    }
++};
++__attribute__((init_priority(101))) address_waiter_table_fixup address_waiter_table_fixup_instance;
++}
++#endif
++
+ void clear_address_waiter_table() {
+     for (std::size_t i = 0; i < num_address_waiters; ++i) {
+         address_waiter_table[i].destroy();

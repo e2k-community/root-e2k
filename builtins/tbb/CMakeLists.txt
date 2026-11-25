@@ -32,6 +32,12 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^e2k")
   # e2k has no makecontext()/swapcontext() (hardware stacks; glibc provides
   # makecontext_e2k() and co.): implement the resumable tasks with threads.
   set(TBB_CXX_FLAGS "${TBB_CXX_FLAGS} -D__TBB_RESUMABLE_TASKS_USE_THREADS=1")
+  # MCST lcc points the self-referential sentinels of all elements of TBB's
+  # constant-initialized address_waiter_table at element 0: waiters on
+  # different addresses corrupt each other's lists and parallel algorithms
+  # entered from several threads hang. The patch resets the table at load.
+  ROOT_BUILTIN_PATCH_COMMAND(TBB_PATCH_COMMAND
+    PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/lcc-address-waiter-table.patch)
 endif()
 
 ExternalProject_Add(
@@ -40,6 +46,7 @@ ExternalProject_Add(
   URL ${lcgpackages}/oneTBB-${ROOT_TBB_VERSION}.tar.gz
       https://github.com/uxlfoundation/oneTBB/archive/refs/tags/v${ROOT_TBB_VERSION}.tar.gz
   URL_HASH SHA256=${ROOT_TBB_HASH}
+  ${TBB_PATCH_COMMAND}
   INSTALL_DIR ${CMAKE_BINARY_DIR}
   CMAKE_ARGS -G ${CMAKE_GENERATOR}
              -DCMAKE_POLICY_VERSION_MINIMUM=3.5
