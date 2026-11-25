@@ -30,6 +30,7 @@ endif()
 ROOT_BUILTIN_PATCH_COMMAND(CFITSIO_PATCH_COMMAND
                            PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/cfitsio-no-find-zlib.diff
                                    ${CMAKE_CURRENT_SOURCE_DIR}/no-fortran-wrapper.diff
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/cfitsio-e2k.diff
                            GIT_APPLY_ARGS ${patch_args})
 
 ExternalProject_Add(

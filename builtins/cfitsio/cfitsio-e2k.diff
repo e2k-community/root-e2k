@@ -1,0 +1,13 @@
+--- a/fitsio2.h
++++ b/fitsio2.h
+@@ -120,6 +120,10 @@
+ #  endif
+ #  define LONGSIZE 64
+ 
++#elif defined(__e2k__)               /* MCST Elbrus: little-endian, LP64 */
++#define BYTESWAPPED TRUE
++#define LONGSIZE 64
++
+ #elif defined(__loongarch__)
+ #define BYTESWAPPED TRUE
+ #  if __loongarch_grlen == 32
