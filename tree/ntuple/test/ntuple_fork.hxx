@@ -53,12 +53,27 @@ inline void ProcessLineImpl(const char *line)
    ASSERT_EQ(error, TInterpreter::kNoError);
 }
 
+#ifdef __LCC__
+// MCST lcc hits an internal error (#2656, "macro.c" in macro_invocation) when the lambda passed as a macro argument
+// itself contains a macro invocation with a raw string literal, e.g. ASSERT_TRUE(gInterpreter->Declare(R"(...)")).
+// Use an object-like macro instead, so that ExecInFork([&] { ... }); expands to a plain call of ExecInForkImpl
+// followed by the same fatal failure check.
+#define ExecInFork                                  \
+   for (int execInForkStep = 0;; ++execInForkStep) \
+      if (execInForkStep == 1) {                    \
+         if (::testing::Test::HasFatalFailure())    \
+            return;                                 \
+         break;                                     \
+      } else                                        \
+         ExecInForkImpl
+#else
 #define ExecInFork(old)                       \
    do {                                       \
       ExecInForkImpl(old);                    \
       if (::testing::Test::HasFatalFailure()) \
          return;                              \
    } while (0)
+#endif
 
 #define DeclarePointer(type, variable, ptr)    \
    do {                                        \
