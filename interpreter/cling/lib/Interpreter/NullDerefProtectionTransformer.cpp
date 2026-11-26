@@ -12,7 +12,6 @@
 
 #include "cling/Interpreter/Interpreter.h"
 #include "cling/Utils/AST.h"
-#include "cling/Utils/Utils.h"
 
 #include "clang/AST/ASTContext.h"
 #include "clang/AST/Decl.h"
@@ -24,7 +23,6 @@
 #include "clang/Sema/Lookup.h"
 
 #include <bitset>
-#include <cstdlib>
 
 using namespace clang;
 
@@ -212,30 +210,14 @@ class PointerCheckInjector : public RecursiveASTVisitor<PointerCheckInjector> {
       return false;
     }
 
-    /// Runtime function called before each dereference. On e2k an
-    /// out-of-line call per dereference (JIT code -> libCling ->
-    /// __tls_get_addr) breaks the VLIW scheduling of hot loops and made
-    /// macros 15-17x slower (plb2 sudoku 344 s vs 20 s). There the inline
-    /// null check from RuntimeUniverse.h is used: null dereferences still
-    /// throw, other invalid pointers raise SIGSEGV as in compiled code.
-    /// CLING_POINTER_CHECKS=1 restores the full check.
-    static const char* CheckFunctionName() {
-#if defined(__e2k__)
-      static const bool FullCheck =
-          utils::ConvertEnvValueToBool(std::getenv("CLING_POINTER_CHECKS"));
-      if (!FullCheck)
-        return "cling_runtime_internal_checkPointer";
-#endif
-      return "cling_runtime_internal_throwIfInvalidPointer";
-    }
-
     void FindAndCacheRuntimeLookupResult() {
       assert(!m_clingthrowIfInvalidPointerCache && "Called multiple times!?");
 
-      // Fall back to the full check if the inline one is not declared, e.g.
-      // with a Cling_Runtime module built from an older RuntimeUniverse.h.
-      for (const char* FName :
-           {CheckFunctionName(), "cling_runtime_internal_throwIfInvalidPointer"}) {
+      // Prefer the inline fast path from RuntimeUniverse.h; fall back to the
+      // full check if it is not declared (Windows, or a Cling_Runtime module
+      // built from an older RuntimeUniverse.h, which ROOT does not revalidate).
+      for (const char* FName : {"cling_runtime_internal_checkPointer",
+                                "cling_runtime_internal_throwIfInvalidPointer"}) {
         delete m_clingthrowIfInvalidPointerCache;
         DeclarationName Name = &m_Context.Idents.get(FName);
         SourceLocation noLoc;

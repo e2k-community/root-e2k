@@ -29,19 +29,36 @@ EOF
 run eh-jit    'caught x'                120 root -b -l -q eh.C
 run eh-aclic  'caught x'                600 root -b -l -q eh.C+
 
-# --- null pointer dereference in interpreted code must throw, not crash ---
-cat > nullderef.C <<'EOF'
-int deref(int *p) { return *p; }
-EOF
-printf '.L nullderef.C\nint *p = nullptr;\nderef(p)\nprintf("survived\\n");\n.q\n' > nullderef.in
+# --- pointer checks in interpreted code: invalid pointers must throw ---
 # ROOT enables cling's pointer checks only for a terminal or with --ptrcheck.
-# On e2k the default is an inline null check; CLING_POINTER_CHECKS=1 = full one.
-for v in inline full; do
-  [ $v = full ] && export CLING_POINTER_CHECKS=1
-  run nullderef-$v 'survived' 120 bash -c 'root -b -l --ptrcheck < nullderef.in'
-  unset CLING_POINTER_CHECKS
-  grep -q 'dereference null pointer' nullderef-$v.log || { echo "FAIL nullderef-$v-message (no cling null-deref exception, log $W/nullderef-$v.log)"; fail=$((fail+1)); failed="$failed nullderef-$v-message"; }
-done
+cat > ptrcheck.C <<'EOF'
+#include <sys/mman.h>
+int deref(int *p) { return *p; }
+int *unmapped() {
+  void *m = mmap(nullptr, 1 << 16, PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  munmap(m, 1 << 16);
+  return (int *)m;
+}
+EOF
+cat > ptrcheck.in <<'EOF'
+.L ptrcheck.C
+deref((int*)0x1)
+printf("survived-garbage\n");
+deref(nullptr)
+printf("survived-null\n");
+deref(unmapped())
+printf("survived-unmapped\n");
+int a[4] = {7, 0, 0, 0};
+printf("valid %d\n", deref(a));
+.q
+EOF
+run ptrcheck 'valid 7' 120 bash -c 'root -b -l --ptrcheck < ptrcheck.in'
+n_inv=$(grep -c 'invalid memory pointer' ptrcheck.log)
+n_null=$(grep -c 'dereference null pointer' ptrcheck.log)
+n_surv=$(grep -c '^survived-' ptrcheck.log)
+if [ "$n_inv" = 2 ] && [ "$n_null" = 1 ] && [ "$n_surv" = 3 ]; then echo "PASS ptrcheck-exceptions"; pass=$((pass+1))
+else echo "FAIL ptrcheck-exceptions (invalid=$n_inv/2 null=$n_null/1 survived=$n_surv/3, log $W/ptrcheck.log)"; fail=$((fail+1)); failed="$failed ptrcheck-exceptions"; fi
 
 # --- clad (automatic differentiation in cling) ---
 cat > cladtest.C <<'EOF'

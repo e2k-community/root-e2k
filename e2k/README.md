@@ -82,10 +82,11 @@ minutes on Elbrus-8C2; the slowest ones, `test-stressroofit-codegen` and
   the level. `-O3` compiles slower; use `EXTRA_CLING_ARGS=-O2` or
   `#pragma cling optimize(2)` where compile time matters more.
 - **Pointer checks.** In interactive sessions cling checks pointers before
-  dereferencing them. On e2k this is an inline null check: null
-  dereferences still raise a cling exception, other invalid pointers end in
-  `SIGSEGV`, as in compiled code. `CLING_POINTER_CHECKS=1` restores the full
-  check, which is 15-17x slower on e2k.
+  dereferencing them: null and other invalid pointers raise a cling
+  exception instead of a crash. The check is inlined into the JIT code and
+  remembers the pages found valid, so it costs a load and a compare per
+  dereference; the original out-of-line check made macros 15-17x slower on
+  e2k.
 - **Vectorization** is left to lccopt; the LLVM loop and SLP vectorizers are
   disabled in cling.
 - **Incremental rebuilds.** ROOT does not revalidate its precompiled
