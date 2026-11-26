@@ -81,6 +81,11 @@ minutes on Elbrus-8C2; the slowest ones, `test-stressroofit-codegen` and
   `-O1`): the code is optimized by lccopt, and its speed depends strongly on
   the level. `-O3` compiles slower; use `EXTRA_CLING_ARGS=-O2` or
   `#pragma cling optimize(2)` where compile time matters more.
+- **Target CPU.** The JIT generates code for the CPU it runs on (for
+  example `elbrus-8c2`); a ROOT build for elbrus-v3 thus uses the newer
+  instructions where they exist. `-march` in `EXTRA_CLING_ARGS` has no effect:
+  ROOT without C++ modules loads its precompiled header, and cling takes the
+  target options from it.
 - **Pointer checks.** In interactive sessions cling checks pointers before
   dereferencing them: null and other invalid pointers raise a cling
   exception instead of a crash. The check is inlined into the JIT code and
