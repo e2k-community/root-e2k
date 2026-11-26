@@ -18,8 +18,16 @@ including the JIT, ACLiC, C++ exceptions through JIT code, clad, PyROOT,
 RDataFrame with implicit multi-threading, RNTuple, RooFit, TMVA, graphics,
 THttpServer and SQLite (see [Testing](#testing)).
 
-Not available on e2k: `vdt`, `xrootd` and `fitsio` (no packages);
-`builtin_*` replacements are used for FTGL, civetweb and GSL.
+A fuller configuration (additionally FFTW, Graphviz, CFITSIO, XRootD and
+TBB, the last three as `builtin_*`) passes ROOT's own test suite: all 1491
+ctest tests, with the tests that need network access excluded.
+`gtest-tmva-sofie-TestGemmDerivative` was excluded as well: it fails with
+a FlexiBLAS whose 64-bit library exports the BLAS symbols without the
+`64_` suffix, which is not an e2k problem.
+
+Not available on e2k: `vdt`. Dependencies without e2k packages can be
+taken from ROOT's builtins: `builtin_ftgl`, `builtin_civetweb`,
+`builtin_gsl`, `builtin_tbb`, `builtin_cfitsio`, `builtin_xrootd`.
 
 ## Requirements
 
@@ -61,6 +69,10 @@ bash e2k/tests/plb2/run.sh build         # plb2 benchmarks, JIT vs ACLiC
 Both scripts take a build or install directory containing
 `bin/thisroot.sh` and exit with a non-zero status on failure.
 
+ROOT's own tests (`-Dtesting=ON`, then `ctest -j N`) take about 50
+minutes on Elbrus-8C2; the slowest ones, `test-stressroofit-codegen` and
+`gtest-core-thread-testInterpreterLock`, run for 8-25 minutes each.
+
 ## e2k specifics
 
 - **JIT optimization level.** cling uses `-O3` on e2k (ROOT's default is
@@ -78,6 +90,30 @@ Both scripts take a build or install directory containing
   modules. After changing cling's runtime headers
   (`interpreter/cling/include/cling/Interpreter/Runtime*.h`), remove
   `build/lib/*.pcm` and `build/lib/modules.idx` and run `ninja` again.
+
+## Known lcc issues
+
+Found with lcc 1.31.05 while testing ROOT; the branch works around them.
+
+- **Self-referential members of static arrays.** When an array with
+  static storage is constant-initialized and its element type has a
+  `constexpr` constructor storing the address of a member in itself (for
+  example a list head pointing to itself), lcc initializes that member of
+  every element with the address in element 0, at `-O0` as well. oneTBB's
+  `address_waiter_table` is such an array: the wait lists of different
+  addresses get merged and `notify` loops forever, so TBB-parallel code
+  hangs from time to time. The builtin TBB is patched
+  (`builtins/tbb/lcc-address-waiter-table.patch`); a TBB built with lcc from
+  unpatched sources has the same bug, so use `-Dbuiltin_tbb=ON`.
+- **Exceptions and temporaries.** If a call throws while a temporary
+  aggregate is an argument, a member of the temporary is destroyed twice.
+- **Internal compiler errors** in `CladUtils.cpp` and in a test macro of
+  RNTuple, avoided by rewriting the code.
+- **Demangled names.** Integer template arguments are demangled as
+  `(unsigned long)2` instead of `2ul`; `TClassEdit::DemangleName` converts
+  them, so the class names match the ones that ROOT generates.
+- **`__PRETTY_FUNCTION__`** in a lambda does not contain the name of the
+  enclosing function.
 
 ## Performance
 
@@ -107,3 +143,7 @@ On top of `v6-42-00-patches`, see `git log v6-42-00-patches..e2k/v6-42`:
    compiler ID `LCC` in CMake, CppInterOp resource directory, `STB_GNU_UNIQUE`
    in RuntimeDyld (fixed heap corruption in the JIT).
 5. ROOT on e2k: RFloat16, builtin GSL, clad, and the cling settings above.
+6. Fixes found with ROOT's test suite: builtin TBB (no ucontext, the
+   address waiter table above), CFITSIO byte order and `long` size,
+   demangled names in `TClassEdit`, test workarounds for the lcc issues
+   above, and longer timeouts for the slow interpreter-heavy tests.
