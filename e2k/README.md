@@ -31,8 +31,10 @@ taken from ROOT's builtins: `builtin_ftgl`, `builtin_civetweb`,
 
 ## Requirements
 
-- `lcc` (MCST C/C++ compiler), `lccrt` and `liblccopt` (151384 or newer);
-  `lccrt.h` and `liblccrt.so` under one prefix (normally `/usr`).
+- `lcc` (MCST C/C++ compiler) 1.31 or newer. The version matters for
+  speed: ROOT built with lcc 1.29 is much slower than with 1.31.
+- `lccrt` and `liblccopt` (151384 or newer); `lccrt.h` and `liblccrt.so`
+  under one prefix (normally `/usr`).
 - CMake, Ninja, Python 3 with headers, and the usual
   [ROOT build dependencies](https://root.cern/install/dependencies/).
 - Additionally used by the configuration below: `gl2ps-devel`,
