@@ -458,6 +458,21 @@ CreateTargetMachine(const clang::CompilerInstance& CI, bool JITLink) {
   JTMB.getOptions().MCOptions.ABIName = CI.getTarget().getABI().str();
 
   JTMB.setCodeGenOptLevel(OptLevel);
+#if defined(__e2k__)
+  // e2k: lccopt generates code for the CPU of the TargetMachine, and for the
+  // oldest instruction set (elbrus-v3) if it has none. The CPU in TargetOpts
+  // does not help: with a PCH (ROOT without C++ modules) the target options
+  // come from the PCH, which is built without -march, so it is elbrus-v3
+  // whatever -march says. The JIT-compiled code runs on this machine, so use
+  // the host CPU (on Elbrus-8C2 the plb2 matmul and sudoku macros run 8-12%
+  // faster than with elbrus-v3).
+  {
+    StringRef HostCPU = llvm::sys::getHostCPUName();
+    JTMB.setCPU(!HostCPU.empty() && HostCPU != "generic"
+                    ? HostCPU.str()
+                    : CI.getTargetOpts().CPU);
+  }
+#endif
 #ifdef _WIN32
   JTMB.getOptions().EmulatedTLS = false;
 #endif // _WIN32
