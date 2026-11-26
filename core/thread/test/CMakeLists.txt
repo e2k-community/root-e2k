@@ -11,7 +11,10 @@ endif()
 
 ROOT_ADD_GTEST(testTThreadedObject testTThreadedObject.cxx LIBRARIES Hist)
 
-if(NOT MSVC OR CMAKE_SIZEOF_VOID_P EQUAL 8)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^e2k")
+  # One pass takes ~30 s on e2k (cling's JIT through lccrt), 50 passes exceed the test timeout.
+  ROOT_ADD_GTEST(testInterpreterLock testInterpreterLock.cxx LIBRARIES Imt REPEATS 10)
+elseif(NOT MSVC OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   ROOT_ADD_GTEST(testInterpreterLock testInterpreterLock.cxx LIBRARIES Imt REPEATS 50)
 else()
   ROOT_ADD_GTEST(testInterpreterLock testInterpreterLock.cxx LIBRARIES Imt REPEATS 40)
